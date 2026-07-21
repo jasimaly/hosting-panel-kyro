@@ -11,6 +11,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            padding: 20px;
         }
         .login-container {
             background: rgba(255, 255, 255, 0.95);
@@ -63,6 +64,10 @@
         .login-btn:hover {
             transform: translateY(-2px);
         }
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
         .error-message {
             background: #fee;
             color: #c33;
@@ -70,19 +75,32 @@
             border-radius: 8px;
             margin-bottom: 20px;
             text-align: center;
+            display: none;
         }
         .loading {
-            display: none;
             text-align: center;
             margin-top: 10px;
+            display: none;
+            color: #667eea;
+        }
+        .info-text {
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        .info-text strong {
+            color: #667eea;
         }
     </style>
 </head>
 <body>
     <div class="login-container">
         <h2>🚀 Hosting Panel</h2>
+        <div id="errorMessage" class="error-message"></div>
         <form id="loginForm">
-            <div id="errorMessage" class="error-message" style="display:none;"></div>
             <div class="form-group">
                 <label>Email</label>
                 <input type="email" id="email" placeholder="Enter your email" required>
@@ -91,47 +109,82 @@
                 <label>Password</label>
                 <input type="password" id="password" placeholder="Enter your password" required>
             </div>
-            <button type="submit" class="login-btn">Login</button>
-            <div class="loading" id="loading">Loading...</div>
+            <button type="submit" class="login-btn" id="loginBtn">Login</button>
+            <div class="loading" id="loading">⏳ Logging in...</div>
         </form>
+        <div class="info-text">
+            <strong>Demo Credentials</strong><br>
+            Email: bwkyt99@gmail.com<br>
+            Password: kyro@123
+        </div>
     </div>
 
     <script>
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
+            
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
             const errorDiv = document.getElementById('errorMessage');
             const loading = document.getElementById('loading');
-            const btn = document.querySelector('.login-btn');
+            const btn = document.getElementById('loginBtn');
             
             errorDiv.style.display = 'none';
             loading.style.display = 'block';
             btn.disabled = true;
+            btn.textContent = 'Logging in...';
             
             try {
                 const response = await fetch('/api/login', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',  // Important for session
                     body: JSON.stringify({ email, password })
                 });
                 
                 const data = await response.json();
+                console.log('Login response:', data);
+                
                 if (data.success) {
                     localStorage.setItem('token', data.token);
+                    // Force redirect
                     window.location.href = '/dashboard';
                 } else {
                     errorDiv.textContent = data.message || 'Invalid credentials';
                     errorDiv.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = 'Login';
+                    loading.style.display = 'none';
                 }
             } catch (error) {
-                errorDiv.textContent = 'Login failed. Please try again.';
+                console.error('Login error:', error);
+                errorDiv.textContent = 'Network error. Please try again.';
                 errorDiv.style.display = 'block';
-            } finally {
-                loading.style.display = 'none';
                 btn.disabled = false;
+                btn.textContent = 'Login';
+                loading.style.display = 'none';
             }
         });
+
+        // Check if already logged in
+        window.onload = function() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                // Try to access dashboard
+                fetch('/dashboard', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    credentials: 'include'
+                }).then(response => {
+                    if (response.status === 200) {
+                        window.location.href = '/dashboard';
+                    }
+                });
+            }
+        }
     </script>
 </body>
 </html>
