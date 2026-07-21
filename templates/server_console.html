@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Server Console</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a1a;
+            min-height: 100vh;
+            color: white;
+        }
+        .server-console { padding: 20px; min-height: 100vh; }
+        .console-container { max-width: 1200px; margin: 0 auto; }
+        .console-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-running {
+            background: rgba(0, 255, 0, 0.2);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 0, 0.3);
+        }
+        .status-stopped {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff4444;
+            border: 1px solid rgba(255, 0, 0, 0.3);
+        }
+        .console-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .console-actions button {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .console-actions button:hover { transform: scale(1.05); }
+        .btn-start { background: #00ff88; color: #000; }
+        .btn-stop { background: #ff4444; color: white; }
+        .btn-restart { background: #ffa500; color: white; }
+        .btn-kill { background: #ff0000; color: white; }
+        .btn-files { background: #667eea; color: white; }
+        .console-output {
+            background: #000;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 400px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #00ff88;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+        .console-output pre { margin: 0; white-space: pre-wrap; }
+        .console-input-area {
+            display: flex;
+            gap: 10px;
+        }
+        .console-input-area input {
+            flex: 1;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: white;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .console-input-area input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .console-input-area button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .console-input-area button:hover { transform: scale(1.05); }
+        .back-btn {
+            padding: 8px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .back-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        .server-info { display: flex; align-items: center; gap: 15px; }
+        .server-info h2 { color: white; }
+        
+        .file-manager {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .file-manager-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .file-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .file-actions button {
+            padding: 8px 18px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .file-actions button:hover {
+            background: rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+        }
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            margin-bottom: 5px;
+        }
+        .file-item:hover { background: rgba(255, 255, 255, 0.08); }
+        .file-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: white;
+        }
+        .file-item-actions { display: flex; gap: 8px; }
+        .file-item-actions button {
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .file-item-actions button:hover {
+            background: rgba(102, 126, 234, 0.3);
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal {
+            background: #1a1a2e;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .modal h3 { color: white; margin-bottom: 20px; }
+        .modal input {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            margin-bottom: 15px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .modal-actions button {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        .btn-confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            color: #aaa;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+        .upload-area:hover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        @media (max-width: 768px) {
+            .console-actions { justify-content: center; }
+            .file-actions { justify-content: center; }
+            .console-header { flex-direction: column; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="server-console">
+        <div class="console-container">
+            <div class="console-header">
+                <div class="server-info">
+                    <h2 id="serverName">Loading...</h2>
+                    <span id="statusBadge" class="status-badge">● Loading</span>
+                </div>
+                <button onclick="goBack()" class="back-btn">← Back</button>
+            </div>
+
+            <div class="console-actions">
+                <button class="btn-start" onclick="serverAction('start')">▶ Start</button>
+                <button class="btn-stop" onclick="serverAction('stop')">⏹ Stop</button>
+                <button class="btn-restart" onclick="serverAction('restart')">🔄 Restart</button>
+                <button class="btn-kill" onclick="serverAction('kill')">💀 Kill</button>
+                <button class="btn-files" onclick="toggleFiles()">📁 Files</button>
+            </div>
+
+            <div class="console-output" id="consoleOutput">
+                <pre>Welcome to Server Console
+Type "help" for available commands
+
+</pre>
+            </div>
+
+            <div class="console-input-area">
+                <span style="color:#667eea;font-size:20px;align-self:center;">$</span>
+                <input type="text" id="commandInput" placeholder="Type command and press Enter..." onkeypress="handleKeyPress(event)">
+                <button onclick="executeCommand()">Execute</button>
+            </div>
+
+            <div id="fileManager" style="display:none;" class="file-manager">
+                <div class="file-manager-header">
+                    <h3>📁 File Manager</h3>
+                    <div class="file-actions">
+                        <button onclick="document.getElementById('fileUpload').click()">📤 Upload</button>
+                        <input type="file" id="fileUpload" style="display:none" onchange="uploadFile(event)">
+                        <button onclick="showCreateModal('folder')">📁 New Folder</button>
+                        <button onclick="showCreateModal('file')">📄 New File</button>
+                    </div>
+                </div>
+                <div id="fileList"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalOverlay" class="modal-overlay" style="display:none;" onclick="closeModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h3 id="modalTitle">Create</h3>
+            <input type="text" id="modalInput" placeholder="Enter name..." onkeypress="if(event.key==='Enter') confirmModal()">
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+                <button class="btn-confirm" onclick="confirmModal()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+
+        const serverId = window.location.pathname.split('/')[2];
+        let currentModalType = '';
+        let currentFileAction = '';
+        let selectedFile = '';
+
+        // Load server info
+        async function loadServer() {
+            try {
+                const response = await fetch(`/api/servers/${serverId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const server = await response.json();
+                document.getElementById('serverName').textContent = server.name;
+                const badge = document.getElementById('statusBadge');
+                badge.textContent = `● ${server.status}`;
+                badge.className = `status-badge status-${server.status}`;
+            } catch (error) {
+                console.error('Error loading server:', error);
+            }
+        }
+
+        function goBack() {
+            window.location.href = '/dashboard';
+        }
+
+        // Console functions
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') executeCommand();
+        }
+
+        async function executeCommand() {
+            const input = document.getElementById('commandInput');
+            const command = input.value.trim();
+            if (!command) return;
+
+            const output = document.getElementById('consoleOutput');
+            output.innerHTML += `$ ${command}\n`;
+
+            try {
+                const response = await fetch('/api/console/execute', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ command, serverId })
+                });
+                const data = await response.json();
+                output.innerHTML += data.output + '\n';
+            } catch (error) {
+                output.innerHTML += 'Error executing command\n';
+            }
+
+            input.value = '';
+            output.scrollTop = output.scrollHeight;
+        }
+
+        // Server actions
+        async function serverAction(action) {
+            try {
+                await fetch(`/api/servers/${serverId}/${action}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                loadServer();
+                const output = document.getElementById('consoleOutput');
+                output.innerHTML += `\n✅ Server ${action}ed successfully\n`;
+            } catch (error) {
+                document.getElementById('consoleOutput').innerHTML += `\n❌ Failed to ${action} server\n`;
+            }
+        }
+
+        // File manager functions
+        function toggleFiles() {
+            const fm = document.getElementById('fileManager');
+            fm.style.display = fm.style.display === 'none' ? 'block' : 'none';
+            if (fm.style.display === 'block') loadFiles();
+        }
+
+        async function loadFiles() {
+            try {
+                const response = await fetch(`/api/files/${serverId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const files = await response.json();
+                const list = document.getElementById('fileList');
+                if (files.length === 0) {
+                    list.innerHTML = '<div style="color:#aaa;text-align:center;">No files or folders</div>';
+                    return;
+                }
+                list.innerHTML = files.map(file => `
+                    <div class="file-item">
+                        <div class="file-item-left">
+                            ${file.type === 'folder' ? '📁' : '📄'} ${file.name}
+                            <span style="font-size:12px;color:#666;">${file.type === 'file' ? formatSize(file.size) : ''}</span>
+                        </div>
+                        <div class="file-item-actions">
+                            ${file.type === 'file' ? `<button onclick="downloadFile('${file.name}')">⬇</button>` : ''}
+                            ${file.name.endsWith('.zip') ? `<button onclick="unarchiveFile('${file.name}')">📦</button>` : ''}
+                            <button onclick="copyFile('${file.name}')">📋</button>
+                            <button onclick="showRenameModal('${file.name}')">✏</button>
+                            <button onclick="deleteFile('${file.name}')">🗑</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading files:', error);
+            }
+        }
+
+        async function uploadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                await fetch(`/api/files/${serverId}/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                loadFiles();
+            } catch (error) {
+                alert('Failed to upload file');
+            }
+        }
+
+        function showCreateModal(type) {
+            currentModalType = type;
+            document.getElementById('modalTitle').textContent = type === 'folder' ? 'Create New Folder' : 'Create New File';
+            document.getElementById('modalInput').value = '';
+            document.getElementById('modalInput').placeholder = type === 'folder' ? 'Folder name...' : 'File name...';
+            document.getElementById('modalOverlay').style.display = 'flex';
+        }
+
+        function showRenameModal(fileName) {
+            currentModalType = 'rename';
+            selectedFile = fileName;
+            document.getElementById('modalTitle').textContent = 'Rename Item';
+            document.getElementById('modalInput').value = fileName;
+            document.getElementById('modalInput').placeholder = 'New name...';
+            document.getElementById('modalOverlay').style.display = 'flex';
+        }
+
+        async function confirmModal() {
+            const name = document.getElementById('modalInput').value.trim();
+            if (!name) return;
+
+            try {
+                if (currentModalType === 'folder') {
+                    await fetch(`/api/files/${serverId}/folder`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ folderName: name })
+                    });
+                } else if (currentModalType === 'file') {
+                    await fetch(`/api/files/${serverId}/file`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ fileName: name, content: '' })
+                    });
+                } else if (currentModalType === 'rename') {
+                    await fetch(`/api/files/${serverId}/rename`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ oldName: selectedFile, newName: name })
+                    });
+                }
+                loadFiles();
+            } catch (error) {
+                alert('Operation failed');
+            }
+            closeModal();
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+            currentModalType = '';
+            selectedFile = '';
+        }
+
+        async function deleteFile(fileName) {
+            if (!confirm(`Delete ${fileName}?`)) return;
+            try {
+                await fetch(`/api/files/${serverId}/${encodeURIComponent(fileName)}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                loadFiles();
+            } catch (error) {
+                alert('Failed to delete');
+            }
+        }
+
+        async function copyFile(fileName) {
+            const newName = prompt('Enter new name for copy:', `copy_${fileName}`);
+            if (!newName) return;
+            try {
+                await fetch(`/api/files/${serverId}/copy`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ source: fileName, destination: newName })
+                });
+                loadFiles();
+            } catch (error) {
+                alert('Failed to copy');
+            }
+        }
+
+        async function unarchiveFile(fileName) {
+            if (!confirm(`Unarchive ${fileName}?`)) return;
+            try {
+                await fetch(`/api/files/${serverId}/unarchive`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ fileName })
+                });
+                loadFiles();
+            } catch (error) {
+                alert('Failed to unarchive');
+            }
+        }
+
+        function downloadFile(fileName) {
+            window.open(`/api/files/${serverId}/download/${encodeURIComponent(fileName)}`);
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+            return (bytes / 1073741824).toFixed(1) + ' GB';
+        }
+
+        // Initial load
+        loadServer();
+    </script>
+</body>
+</html>
