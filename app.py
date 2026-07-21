@@ -13,13 +13,14 @@ import threading
 import time
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'your_secret_key_here')
+app.secret_key = os.environ.get('SECRET_KEY', 'wlxffkyro')
 CORS(app)
 
 # Configuration
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'bwkyt99@gmail.com')
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'kyro@123')
-JWT_SECRET = os.environ.get('JWT_SECRET', 'your_jwt_secret')
+JWT_SECRET = os.environ.get('JWT_SECRET', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImJ3a3l0OTlAZ21haWwuY29tIiwicGFzc3dvcmQiOiJreXJvQDEyMyIsImlhdCI6MTc4NDYyNTc2NSwiZXhwIjoxNzg1MjMwNTY1fQ.chG0rdgD49QybGFECbKo-UYC2GIcxGnydiXYu7s3_0I
+')
 
 # Mock Servers Data
 SERVERS = [
