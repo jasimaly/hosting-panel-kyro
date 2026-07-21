@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Hosting Panel</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a1a;
+            min-height: 100vh;
+        }
+        .dashboard {
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .navbar h1 {
+            color: white;
+            font-size: 24px;
+        }
+        .navbar h1 i { color: #667eea; }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            color: white;
+        }
+        .logout-btn {
+            padding: 8px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .logout-btn:hover {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: #ff4444;
+        }
+        .servers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            padding: 10px;
+        }
+        .server-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+            color: white;
+        }
+        .server-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-color: #667eea;
+        }
+        .server-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .server-name { font-size: 20px; font-weight: 600; }
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-running {
+            background: rgba(0, 255, 0, 0.2);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 0, 0.3);
+        }
+        .status-stopped {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff4444;
+            border: 1px solid rgba(255, 0, 0, 0.3);
+        }
+        .server-details p {
+            margin: 5px 0;
+            color: #aaa;
+            font-size: 14px;
+        }
+        .loading {
+            color: white;
+            text-align: center;
+            grid-column: 1/-1;
+            padding: 50px;
+        }
+        @media (max-width: 768px) {
+            .servers-grid { grid-template-columns: 1fr; }
+            .navbar { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="navbar">
+            <h1>🚀 Hosting Panel</h1>
+            <div class="user-info">
+                <span>👤 Admin</span>
+                <button onclick="logout()" class="logout-btn">Logout</button>
+            </div>
+        </div>
+        <div class="servers-grid" id="serversGrid">
+            <div class="loading">Loading servers...</div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/';
+        }
+
+        async function loadServers() {
+            try {
+                const response = await fetch('/api/servers', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const servers = await response.json();
+                
+                const grid = document.getElementById('serversGrid');
+                grid.innerHTML = servers.map(server => `
+                    <div class="server-card" onclick="openServer('${server.id}')">
+                        <div class="server-header">
+                            <span class="server-name">🖥️ ${server.name}</span>
+                            <span class="status-badge status-${server.status}">● ${server.status}</span>
+                        </div>
+                        <div class="server-details">
+                            <p>IP: ${server.ip}</p>
+                            <p>Type: ${server.type}</p>
+                            <p>Uptime: ${server.uptime}</p>
+                            <p>CPU: ${server.cpu}</p>
+                            <p>Memory: ${server.memory}</p>
+                            <p>Disk: ${server.disk}</p>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading servers:', error);
+            }
+        }
+
+        function openServer(serverId) {
+            window.location.href = `/server/${serverId}`;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            window.location.href = '/';
+        }
+
+        loadServers();
+    </script>
+</body>
+</html>
