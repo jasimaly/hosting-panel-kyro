@@ -2,17 +2,16 @@
 <html>
 <head>
     <title>Dashboard - Hosting Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: #0a0a1a;
             min-height: 100vh;
+            color: white;
         }
-        .dashboard {
-            padding: 20px;
-            min-height: 100vh;
-        }
+        .dashboard { padding: 20px; min-height: 100vh; }
         .navbar {
             display: flex;
             justify-content: space-between;
@@ -25,16 +24,12 @@
             flex-wrap: wrap;
             gap: 10px;
         }
-        .navbar h1 {
-            color: white;
-            font-size: 24px;
-        }
+        .navbar h1 { font-size: 24px; }
         .navbar h1 i { color: #667eea; }
         .user-info {
             display: flex;
             align-items: center;
             gap: 20px;
-            color: white;
         }
         .logout-btn {
             padding: 8px 20px;
@@ -133,10 +128,18 @@
         async function loadServers() {
             try {
                 const response = await fetch('/api/servers', {
-                    headers: { 'Authorization': `Bearer ${token}` }
+                    headers: { 
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
                 });
-                const servers = await response.json();
                 
+                if (response.status === 401) {
+                    window.location.href = '/';
+                    return;
+                }
+                
+                const servers = await response.json();
                 const grid = document.getElementById('serversGrid');
                 grid.innerHTML = servers.map(server => `
                     <div class="server-card" onclick="openServer('${server.id}')">
@@ -156,6 +159,8 @@
                 `).join('');
             } catch (error) {
                 console.error('Error loading servers:', error);
+                document.getElementById('serversGrid').innerHTML = 
+                    '<div class="loading">❌ Failed to load servers</div>';
             }
         }
 
@@ -163,7 +168,10 @@
             window.location.href = `/server/${serverId}`;
         }
 
-        function logout() {
+        async function logout() {
+            try {
+                await fetch('/logout', { credentials: 'include' });
+            } catch(e) {}
             localStorage.removeItem('token');
             window.location.href = '/';
         }
