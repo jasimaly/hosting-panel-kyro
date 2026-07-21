@@ -5,22 +5,25 @@ import os
 import json
 import shutil
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 import uuid
-import subprocess
-import threading
-import time
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'wlxffkyro')
-CORS(app)
+app.config['SESSION_TYPE'] = 'filesystem'
+app.config['SESSION_PERMANENT'] = True
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=24)
+app.config['SESSION_COOKIE_SECURE'] = False  # Set to True in production with HTTPS
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+CORS(app, supports_credentials=True)
 
 # Configuration
-ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'bwkyt99@gmail.com')
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'kyro@123')
-JWT_SECRET = os.environ.get('JWT_SECRET', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImJ3a3l0OTlAZ21haWwuY29tIiwicGFzc3dvcmQiOiJreXJvQDEyMyIsImlhdCI6MTc4NDYyNTc2NSwiZXhwIjoxNzg1MjMwNTY1fQ.chG0rdgD49QybGFECbKo-UYC2GIcxGnydiXYu7s3_0I
-')
+ADMIN_EMAIL = 'bwkyt99@gmail.com'
+ADMIN_PASSWORD = 'kyro@123'
+JWT_SECRET = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImJ3a3l0OTlAZ21haWwuY29tIiwicGFzc3dvcmQiOiJreXJvQDEyMyIsImlhdCI6MTc4NDYyNTc2NSwiZXhwIjoxNzg1MjMwNTY1fQ.chG0rdgD49QybGFECbKo-UYC2GIcxGnydiXYu7s3_0I'
 
 # Mock Servers Data
 SERVERS = [
@@ -96,7 +99,8 @@ def token_required(f):
         try:
             token = token.split(' ')[1]
             data = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
-        except:
+        except Exception as e:
+            print(f"Token error: {e}")
             return jsonify({'success': False, 'message': 'Invalid token'}), 401
         return f(*args, **kwargs)
     return decorated
@@ -105,7 +109,7 @@ def token_required(f):
 @app.route('/')
 def index():
     if 'user' in session:
-        return render_template('dashboard.html')
+        return redirect(url_for('dashboard'))
     return render_template('login.html')
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -114,43 +118,63 @@ def login():
         email = request.form.get('email')
         password = request.form.get('password')
         
+        print(f"Login attempt: {email}")
+        
         if email == ADMIN_EMAIL and password == ADMIN_PASSWORD:
             session['user'] = email
-            token = jwt.encode({
-                'email': email,
-                'exp': datetime.utcnow() + timedelta(hours=24)
-            }, JWT_SECRET)
-            return jsonify({
-                'success': True,
-                'token': token,
-                'redirect': url_for('dashboard')
-            })
-        return jsonify({'success': False, 'message': 'Invalid credentials'}), 401
+            session.permanent = True
+            session.modified = True
+            print(f"Session set: {session.get('user')}")
+            return redirect(url_for('dashboard'))
+        
+        return render_template('login.html', error='Invalid credentials')
+    
     return render_template('login.html')
-
-@app.route('/dashboard')
-def dashboard():
-    if 'user' not in session:
-        return redirect(url_for('login'))
-    return render_template('dashboard.html', servers=SERVERS)
 
 @app.route('/api/login', methods=['POST'])
 def api_login():
-    data = request.json
-    email = data.get('email')
-    password = data.get('password')
-    
-    if email == ADMIN_EMAIL and password == ADMIN_PASSWORD:
-        token = jwt.encode({
-            'email': email,
-            'exp': datetime.utcnow() + timedelta(hours=24)
-        }, JWT_SECRET)
-        return jsonify({
-            'success': True,
-            'token': token,
-            'user': {'email': email}
-        })
-    return jsonify({'success': False, 'message': 'Invalid credentials'}), 401
+    try:
+        data = request.get_json()
+        email = data.get('email')
+        password = data.get('password')
+        
+        print(f"API Login attempt: {email}")
+        
+        if email == ADMIN_EMAIL and password == ADMIN_PASSWORD:
+            # Set session
+            session['user'] = email
+            session.permanent = True
+            session.modified = True
+            print(f"API Session set: {session.get('user')}")
+            
+            token = jwt.encode({
+                'email': email,
+                'exp': datetime.now(timezone.utc) + timedelta(hours=24)
+            }, JWT_SECRET)
+            
+            return jsonify({
+                'success': True,
+                'token': token,
+                'user': {'email': email}
+            })
+        return jsonify({'success': False, 'message': 'Invalid credentials'}), 401
+    except Exception as e:
+        print(f"API Login error: {e}")
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@app.route('/dashboard')
+def dashboard():
+    print(f"Dashboard accessed. Session: {session.get('user')}")
+    if 'user' not in session:
+        print("No user in session, redirecting to login")
+        return redirect(url_for('login'))
+    return render_template('dashboard.html', servers=SERVERS)
+
+@app.route('/server/<server_id>')
+def server_console(server_id):
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('server_console.html', server_id=server_id)
 
 @app.route('/api/servers', methods=['GET'])
 @token_required
@@ -358,6 +382,14 @@ def unarchive_file(server_id):
     
     return jsonify({'success': True, 'message': 'Unarchived successfully'})
 
+@app.route('/api/files/<server_id>/download/<file_name>', methods=['GET'])
+@token_required
+def download_file(server_id, file_name):
+    from flask import send_file
+    server_dir = os.path.join(UPLOAD_FOLDER, server_id)
+    file_path = os.path.join(server_dir, file_name)
+    return send_file(file_path, as_attachment=True)
+
 @app.route('/logout')
 def logout():
     session.pop('user', None)
@@ -365,4 +397,4 @@ def logout():
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=False)
+    app.run(host='0.0.0.0', port=port, debug=True)
