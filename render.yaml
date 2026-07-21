@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: hosting-panel-python
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: bwkyt99@gmail.com
+      - key: ADMIN_PASSWORD
+        value: kyro@123
+      - key: PYTHON_VERSION
+        value: 3.11.0
